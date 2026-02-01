@@ -9,20 +9,27 @@ app = Flask(__name__)
 CORS(app)
 
 # ================== ENV VARIABLES ==================
+
 PAYHERO_API_USERNAME = os.getenv("PAYHERO_API_USERNAME")
 PAYHERO_API_PASSWORD = os.getenv("PAYHERO_API_PASSWORD")
 
-PAYHERO_CHANNEL_ID = os.getenv("PAYHERO_CHANNEL_ID")  # 5217
-CALLBACK_URL = os.getenv("CALLBACK_URL")  # https://okoa-chapaa-backend.onrender.com/api/payhero/callback
+# UPDATED CHANNEL ID
+PAYHERO_CHANNEL_ID = os.getenv("PAYHERO_CHANNEL_ID", "5276")
 
-# PayHero v2 STK Push endpoint
+# CALLBACK URL (unchanged)
+CALLBACK_URL = os.getenv(
+    "CALLBACK_URL",
+    "https://pkurui-backend.onrender.com/api/payhero/callback"
+)
+
 PAYHERO_URL = "https://backend.payhero.co.ke/api/v2/payments"
+
 # ===================================================
 
 
 @app.route("/", methods=["GET"])
 def home():
-    return jsonify({"status": "OK", "service": "OKOA CHAPAA BACKEND"}), 200
+    return jsonify({"status": "OK", "service": "PAYHERO BACKEND RUNNING"}), 200
 
 
 @app.route("/api/stk-push", methods=["POST"])
@@ -31,13 +38,16 @@ def stk_push():
 
     phone = data.get("phone")
     amount = data.get("amount")
-    reference = data.get("reference", f"OKOA_{int(time.time())}")
+    reference = data.get("reference", f"TXN_{int(time.time())}")
     customer_name = data.get("customer_name", "Customer")
 
     if not phone or not amount:
         return jsonify({"error": "phone and amount are required"}), 400
 
-    # 🔐 Build Basic Auth token
+    if not PAYHERO_API_USERNAME or not PAYHERO_API_PASSWORD:
+        return jsonify({"error": "PayHero API credentials not configured"}), 500
+
+    # Build Basic Auth token
     auth_string = f"{PAYHERO_API_USERNAME}:{PAYHERO_API_PASSWORD}"
     auth_token = base64.b64encode(auth_string.encode()).decode()
 
@@ -49,7 +59,6 @@ def stk_push():
         "external_reference": reference,
         "customer_name": customer_name,
         "callback_url": CALLBACK_URL
-        # credential_id is OPTIONAL → only if using your own Daraja keys
     }
 
     headers = {
@@ -80,10 +89,15 @@ def stk_push():
 @app.route("/api/payhero/callback", methods=["POST"])
 def payhero_callback():
     data = request.get_json(force=True)
+
     print("=== PAYHERO CALLBACK RECEIVED ===")
     print(data)
 
-    # TODO: save transaction status to DB here
+    # You can later save:
+    # - transaction status
+    # - phone
+    # - amount
+    # - reference
 
     return jsonify({"status": "received"}), 200
 
